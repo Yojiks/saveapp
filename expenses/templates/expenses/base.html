@@ -15,6 +15,13 @@
           <a href="/">Дашборд</a>
           <a href="/categories/">Категории</a>
           <a href="/expenses/add/">Добавить расход</a>
+          <div id="authNav" style="display:none">
+            <button id="logoutBtn" style="background:var(--danger); color:#fff; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; margin-left:12px">Выход</button>
+          </div>
+          <div id="guestNav" style="display:none">
+            <a href="/login/" style="margin-left:12px">Вход</a>
+            <a href="/register/" style="margin-left:12px">Регистрация</a>
+          </div>
         </nav>
       </div>
     </header>
@@ -24,5 +31,6 @@
     <footer class="site-footer container">
       &copy; SaveApp
     </footer>
+    <script src="{% static 'js/auth.js' %}"></script>
   </body>
 </html>

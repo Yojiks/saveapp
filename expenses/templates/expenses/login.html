@@ -5,11 +5,28 @@
 {% block content %}
 <section class="login">
   <h2>Вход</h2>
-  <form method="post" class="form">
+  <form id="loginForm" class="form">
     {% csrf_token %}
-    <label>Логин<input type="text" name="username" required></label>
-    <label>Пароль<input type="password" name="password" required></label>
+    <label>Логин<input id="username" name="username" required></label>
+    <label>Пароль<input id="password" type="password" name="password" required></label>
     <div class="actions"><button type="submit" class="btn">Войти</button></div>
   </form>
+  <div id="loginMsg"></div>
+  <p style="margin-top:16px; text-align:center">Нет аккаунта? <a href="/register/">Зарегистрироваться</a></p>
+
+  <script>
+  document.getElementById('loginForm').addEventListener('submit', async function(e){
+    e.preventDefault();
+    const username = document.getElementById('username').value;
+    const password = document.getElementById('password').value;
+    try{
+      const success = await AuthService.login(username, password);
+      if(success){ location.href = '/'; }
+      else{ document.getElementById('loginMsg').textContent = 'Неверные учётные данные'; }
+    }catch(err){
+      document.getElementById('loginMsg').textContent = String(err);
+    }
+  });
+  </script>
 </section>
 {% endblock %}
