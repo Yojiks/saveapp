@@ -12,6 +12,13 @@ from .serializers import UserSerializer
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
+from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.http import urlsafe_base64_decode
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.template.loader import render_to_string
+from django.conf import settings
 
 
 class CategoryViewSet(viewsets.ModelViewSet):
@@ -65,6 +72,13 @@ class ExpenseViewSet(viewsets.ModelViewSet):
 		)
 		return Response(qs)
 
+	@action(detail=False, methods=["get"])
+	def summary(self, request):
+		from django.db.models import Sum
+
+		total = self.get_queryset().aggregate(total=Sum("amount"))
+		return Response({"total": total.get("total") or 0})
+
 
 class RegisterAPIView(APIView):
 	permission_classes = [AllowAny]
@@ -83,3 +97,44 @@ class RegisterAPIView(APIView):
 			},
 			status=status.HTTP_201_CREATED,
 		)
+
+
+class PasswordResetAPIView(APIView):
+	permission_classes = [AllowAny]
+
+	def post(self, request):
+		email = request.data.get("email")
+		if not email:
+			return Response({"detail": "Email is required"}, status=status.HTTP_400_BAD_REQUEST)
+		form = PasswordResetForm({"email": email})
+		if form.is_valid():
+			form.save(
+				request=request,
+				use_https=request.is_secure(),
+				email_template_name="expenses/password_reset_email.txt",
+			)
+			return Response({"detail": "Password reset e-mail has been sent."})
+		return Response({"detail": "Invalid email"}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class PasswordResetConfirmAPIView(APIView):
+	permission_classes = [AllowAny]
+
+	def post(self, request):
+		uidb64 = request.data.get("uid")
+		token = request.data.get("token")
+		new_password = request.data.get("new_password")
+		if not all([uidb64, token, new_password]):
+			return Response({"detail": "uid, token and new_password required"}, status=status.HTTP_400_BAD_REQUEST)
+		try:
+			uid = urlsafe_base64_decode(uidb64).decode()
+			user = get_user_model().objects.get(pk=uid)
+		except Exception:
+			return Response({"detail": "Invalid uid"}, status=status.HTTP_400_BAD_REQUEST)
+		if not default_token_generator.check_token(user, token):
+			return Response({"detail": "Invalid token"}, status=status.HTTP_400_BAD_REQUEST)
+		form = SetPasswordForm(user, {"new_password1": new_password, "new_password2": new_password})
+		if form.is_valid():
+			form.save()
+			return Response({"detail": "Password has been set."})
+		return Response({"errors": form.errors}, status=status.HTTP_400_BAD_REQUEST)

@@ -6,7 +6,13 @@
 <section class="dashboard">
   <h2>Дашборд</h2>
   <div class="grid">
-    <div class="card">Общие расходы: <strong>–</strong></div>
+    <div class="card huge">
+      <div>
+        <div class="summary-sub">Общие расходы</div>
+        <div class="summary-value" id="totalValue">—</div>
+      </div>
+      <div style="min-width:220px">За месяц</div>
+    </div>
     <div class="card">По категориям: <canvas id="chart-categories" width="400" height="200"></canvas></div>
   </div>
   <section class="recent">

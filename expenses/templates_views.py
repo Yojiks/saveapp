@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login
+from django.contrib.auth.forms import AuthenticationForm
 
 
 def dashboard(request):
@@ -23,3 +24,15 @@ def login_view(request):
             login(request, user)
             return redirect("dashboard")
     return render(request, "expenses/login.html")
+
+
+def register_view(request):
+    return render(request, "expenses/register.html")
+
+
+def password_reset_view(request):
+    return render(request, "expenses/password_reset.html")
+
+
+def password_reset_confirm_view(request):
+    return render(request, "expenses/password_reset_confirm.html")
