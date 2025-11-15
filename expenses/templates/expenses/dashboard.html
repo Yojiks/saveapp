@@ -3,44 +3,142 @@
 {% block title %}Дашборд{% endblock %}
 
 {% block content %}
-<section class="dashboard">
+<div class="container">
   <h2>Дашборд</h2>
-  <div class="grid">
+  
+  <!-- Top metrics -->
+  <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
     <div class="card huge">
       <div>
         <div class="summary-sub">Общие расходы</div>
         <div class="summary-value" id="totalValue">—</div>
       </div>
-      <div style="min-width:220px">За месяц</div>
     </div>
-    <div class="card">По категориям: <canvas id="chart-categories" width="400" height="200"></canvas></div>
+    <div class="card huge" style="background: linear-gradient(135deg, var(--warning) 0%, #fbbf24 100%);">
+      <div>
+        <div class="summary-sub">За этот месяц</div>
+        <div class="summary-value" id="monthValue">—</div>
+      </div>
+    </div>
+    <div class="card huge" style="background: linear-gradient(135deg, var(--secondary) 0%, var(--secondary-light) 100%);">
+      <div>
+        <div class="summary-sub">Транзакций</div>
+        <div class="summary-value" id="countValue">—</div>
+      </div>
+    </div>
   </div>
-  <section class="recent">
+
+  <!-- Chart -->
+  <div class="grid" style="grid-template-columns: 1fr; margin-top: 24px;">
+    <div class="card">
+      <h3 style="margin-top: 0; margin-bottom: 20px;">Расходы по категориям</h3>
+      <canvas id="chart-categories" width="400" height="150"></canvas>
+    </div>
+  </div>
+
+  <!-- Recent transactions -->
+  <div style="margin-top: 32px;">
     <h3>Последние транзакции</h3>
-    <table class="transactions">
-      <thead><tr><th>Дата</th><th>Сумма</th><th>Категория</th><th>Описание</th></tr></thead>
-      <tbody>
-        <!-- Заполняется сервером/JS -->
-      </tbody>
-    </table>
-  </section>
-</section>
+    <div class="card" style="padding: 0; overflow: hidden;">
+      <table class="transactions">
+        <thead>
+          <tr>
+            <th>Дата</th>
+            <th>Категория</th>
+            <th>Описание</th>
+            <th style="text-align: right;">Сумма</th>
+          </tr>
+        </thead>
+        <tbody id="recentTable">
+          <tr><td colspan="4" style="text-align: center; padding: 24px; color: var(--gray-400);">Загрузка...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-  async function drawCategories(){
-    try{
-      const res = await fetch('/api/expenses/by_category/', {credentials:'same-origin'});
-      if(!res.ok) return;
-      const data = await res.json();
-      const labels = data.map(x=> x['category__name'] || 'Без категории');
-      const totals = data.map(x=> parseFloat(x.total));
-      const ctx = document.getElementById('chart-categories').getContext('2d');
-      new Chart(ctx, {
-        type: 'pie',
-        data: { labels, datasets: [{ data: totals, backgroundColor: labels.map((_,i)=>`hsl(${i*40 % 360} 70% 50%)`)}] }
-      });
-    }catch(e){ console.warn(e) }
+  const categoryColors = {};
+  
+  function getCategoryColor(categoryName) {
+    if (!categoryColors[categoryName]) {
+      const hues = [16, 48, 86, 150, 196, 270, 320];
+      const hue = hues[Object.keys(categoryColors).length % hues.length];
+      categoryColors[categoryName] = `hsl(${hue}, 70%, 55%)`;
+    }
+    return categoryColors[categoryName];
   }
-  drawCategories();
+
+  async function loadDashboard() {
+    try {
+      // Summary
+      const sumRes = await fetch('/api/expenses/summary/', {credentials:'same-origin'});
+      if(sumRes.ok) {
+        const sumData = await sumRes.json();
+        const total = parseFloat(sumData.total || 0);
+        document.getElementById('totalValue').textContent = '₽' + total.toFixed(2);
+      }
+
+      // By category (for chart and month)
+      const catRes = await fetch('/api/expenses/by_category/', {credentials:'same-origin'});
+      if(catRes.ok) {
+        const catData = await catRes.json();
+        const labels = catData.map(x => x['category__name'] || 'Без категории');
+        const totals = catData.map(x => parseFloat(x.total));
+        const colors = labels.map(l => getCategoryColor(l));
+        
+        const ctx = document.getElementById('chart-categories').getContext('2d');
+        new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels,
+            datasets: [{ data: totals, backgroundColor: colors, borderColor: 'white', borderWidth: 2 }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: { legend: { position: 'bottom' } }
+          }
+        });
+      }
+
+      // Recent transactions
+      const expRes = await fetch('/api/expenses/?ordering=-date', {credentials:'same-origin'});
+      if(expRes.ok) {
+        const expenses = await expRes.json();
+        const tbody = document.getElementById('recentTable');
+        if(expenses.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 24px; color: var(--gray-400);">Нет транзакций</td></tr>';
+        } else {
+          tbody.innerHTML = expenses.slice(0, 10).map(e => {
+            const date = new Date(e.date).toLocaleDateString('ru-RU');
+            const catName = e.category__name || '—';
+            const catColor = getCategoryColor(catName);
+            return `<tr>
+              <td><strong>${date}</strong></td>
+              <td><span style="display: inline-block; padding: 4px 8px; border-radius: 6px; background: ${catColor}33; color: ${catColor}; font-weight: 600; font-size: 12px;">${catName}</span></td>
+              <td>${e.description || '—'}</td>
+              <td style="text-align: right; font-weight: 600; color: var(--danger);">-₽${parseFloat(e.amount).toFixed(2)}</td>
+            </tr>`;
+          }).join('');
+        }
+      }
+
+      // Month total and count
+      const now = new Date();
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+      const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+      const monthRes = await fetch(`/api/expenses/?date_from=${monthStart}&date_to=${monthEnd}`, {credentials:'same-origin'});
+      if(monthRes.ok) {
+        const monthExpenses = await monthRes.json();
+        const monthTotal = monthExpenses.reduce((sum, e) => sum + parseFloat(e.amount), 0);
+        document.getElementById('monthValue').textContent = '₽' + monthTotal.toFixed(2);
+        document.getElementById('countValue').textContent = monthExpenses.length;
+      }
+    } catch(e) { console.warn(e); }
+  }
+
+  loadDashboard();
 </script>
 {% endblock %}

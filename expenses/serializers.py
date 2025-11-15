@@ -36,12 +36,15 @@ class CategorySerializer(serializers.ModelSerializer):
 
 
 class ExpenseSerializer(serializers.ModelSerializer):
+    category__name = serializers.CharField(source='category.name', read_only=True, allow_null=True)
+
     class Meta:
         model = Expense
         fields = (
             "id",
             "user",
             "category",
+            "category__name",
             "amount",
             "currency",
             "date",
@@ -50,7 +53,7 @@ class ExpenseSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
-        read_only_fields = ("id", "created_at", "updated_at", "user")
+        read_only_fields = ("id", "created_at", "updated_at", "user", "category__name")
 
     def validate_amount(self, value):
         if value <= 0:

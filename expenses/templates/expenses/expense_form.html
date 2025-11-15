@@ -3,86 +3,187 @@
 {% block title %}Добавить расход{% endblock %}
 
 {% block content %}
-<section class="form-section">
-  <h2>Добавить расход</h2>
-  <form method="post" enctype="multipart/form-data" class="form">
-    {% csrf_token %}
-    <label>Сумма<input id="amount" type="number" step="0.01" name="amount" required></label>
-    <label>Валюта<input id="currency" type="text" name="currency" value="USD"></label>
-    <label>Дата<input id="date" type="date" name="date" required></label>
-    <label>Категория<select id="category" name="category">
-      <!-- Опции заполняются JS -->
-    </select></label>
-    <label>Описание<textarea id="description" name="description"></textarea></label>
-    <label>Квитанция<input id="receipt" type="file" name="receipt"></label>
-    <div class="actions"><button id="saveBtn" type="submit" class="btn">Сохранить</button></div>
-  </form>
-  <div id="msg" aria-live="polite"></div>
+<div class="container">
+  <div style="max-width: 600px;">
+    <h2>Добавить расход</h2>
+    <form method="post" enctype="multipart/form-data" class="form">
+      {% csrf_token %}
+      <div class="form-group">
+        <label for="amount">Сумма</label>
+        <input id="amount" type="number" step="0.01" name="amount" placeholder="Введите сумму" required>
+      </div>
+      <div class="form-group">
+        <label for="currency">Валюта</label>
+        <select id="currency" name="currency">
+          <option value="RUB" selected>RUB (₽)</option>
+          <option value="USD">USD ($)</option>
+          <option value="EUR">EUR (€)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="date">Дата</label>
+        <div class="date-selector">
+          <input id="date" type="date" name="date" required>
+          <div class="date-buttons">
+            <button type="button" class="date-btn" data-days="0">Сегодня</button>
+            <button type="button" class="date-btn" data-days="1">Вчера</button>
+            <button type="button" class="date-btn" data-days="2">Позавчера</button>
+          </div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="category">Категория</label>
+        <select id="category" name="category">
+          <option value="">-- Выберите категорию --</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="description">Описание</label>
+        <textarea id="description" name="description" placeholder="Дополнительная информация"></textarea>
+      </div>
+      <div class="form-group">
+        <label for="receipt">Квитанция</label>
+        <input id="receipt" type="file" name="receipt" accept="image/*,.pdf">
+      </div>
+      <button id="saveBtn" type="submit" class="btn">Сохранить</button>
+    </form>
+    <div id="msg" aria-live="polite" class="mt-24"></div>
+  </div>
+</div>
 
-  <script>
-  // AJAX submit to API with CSRF support
-  function getCookie(name) {
-    let cookieValue = null;
-    if (document.cookie && document.cookie !== '') {
-      const cookies = document.cookie.split(';');
-      for (let i = 0; i < cookies.length; i++) {
-        const cookie = cookies[i].trim();
-        if (cookie.substring(0, name.length + 1) === (name + '=')) {
-          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-          break;
-        }
+<style>
+  .date-selector {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .date-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .date-btn {
+    padding: 8px 16px;
+    background: var(--gray-200);
+    border: 2px solid var(--gray-300);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    transition: var(--transition);
+    color: var(--gray-700);
+  }
+  .date-btn:hover {
+    background: var(--primary-light);
+    color: white;
+    border-color: var(--primary);
+  }
+  .date-btn.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+  }
+</style>
+
+<script>
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
       }
     }
-    return cookieValue;
   }
+  return cookieValue;
+}
 
-  document.querySelector('.form').addEventListener('submit', async function(e){
+// Set default date to today
+function setDefaultDate() {
+  const today = new Date();
+  const yyyy = today.getFullYear();
+  const mm = String(today.getMonth() + 1).padStart(2, '0');
+  const dd = String(today.getDate()).padStart(2, '0');
+  document.getElementById('date').value = `${yyyy}-${mm}-${dd}`;
+}
+
+// Date button handlers
+document.querySelectorAll('.date-btn').forEach(btn => {
+  btn.addEventListener('click', function(e) {
     e.preventDefault();
-    const btn = document.getElementById('saveBtn');
-    btn.disabled = true;
-    const data = new FormData();
-    data.append('amount', document.getElementById('amount').value);
-    data.append('currency', document.getElementById('currency').value);
-    data.append('date', document.getElementById('date').value);
-    data.append('category', document.getElementById('category').value || '');
-    data.append('description', document.getElementById('description').value);
-    const file = document.getElementById('receipt').files[0];
-    if(file) data.append('receipt', file);
-
-    try{
-      const resp = await fetch('/api/expenses/', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          'X-CSRFToken': getCookie('csrftoken')
-        },
-        body: data
-      });
-      if(resp.ok){
-        document.getElementById('msg').textContent = 'Расход добавлен';
-        setTimeout(()=> location.href = '/', 800);
-      } else {
-        const json = await resp.json();
-        document.getElementById('msg').textContent = JSON.stringify(json);
-      }
-    } catch(err){
-      document.getElementById('msg').textContent = String(err);
-    } finally{ btn.disabled = false }
+    const days = parseInt(this.dataset.days);
+    const date = new Date();
+    date.setDate(date.getDate() - days);
+    const yyyy = date.getFullYear();
+    const mm = String(date.getMonth() + 1).padStart(2, '0');
+    const dd = String(date.getDate()).padStart(2, '0');
+    document.getElementById('date').value = `${yyyy}-${mm}-${dd}`;
+    
+    // Highlight active button
+    document.querySelectorAll('.date-btn').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
   });
-  
-  // Load categories into select
-  (async function loadCats(){
-    try{
-      const res = await fetch('/api/categories/', {credentials:'same-origin'});
-      if(res.ok){
-        const data = await res.json();
-        const sel = document.getElementById('category');
-        data.forEach(c=>{
-          const opt = document.createElement('option'); opt.value = c.id; opt.textContent = c.name; sel.appendChild(opt)
-        })
-      }
-    }catch(e){console.warn(e)}
-  })();
-  </script>
-</section>
+});
+
+// Form submission
+document.querySelector('.form').addEventListener('submit', async function(e){
+  e.preventDefault();
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true;
+  const data = new FormData();
+  data.append('amount', document.getElementById('amount').value);
+  data.append('currency', document.getElementById('currency').value);
+  data.append('date', document.getElementById('date').value);
+  data.append('category', document.getElementById('category').value || '');
+  data.append('description', document.getElementById('description').value);
+  const file = document.getElementById('receipt').files[0];
+  if(file) data.append('receipt', file);
+
+  try{
+    const resp = await fetch('/api/expenses/', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'X-CSRFToken': getCookie('csrftoken')
+      },
+      body: data
+    });
+    if(resp.ok){
+      const msg = document.getElementById('msg');
+      msg.innerHTML = '<div class="alert alert-success">✓ Расход успешно добавлен</div>';
+      setTimeout(()=> location.href = '/', 1200);
+    } else {
+      const json = await resp.json();
+      document.getElementById('msg').innerHTML = '<div class="alert alert-error">✗ Ошибка: ' + JSON.stringify(json) + '</div>';
+    }
+  } catch(err){
+    document.getElementById('msg').innerHTML = '<div class="alert alert-error">✗ ' + String(err) + '</div>';
+  } finally{ btn.disabled = false }
+});
+
+// Load categories
+(async function loadCats(){
+  try{
+    const res = await fetch('/api/categories/', {credentials:'same-origin'});
+    if(res.ok){
+      const data = await res.json();
+      const sel = document.getElementById('category');
+      data.forEach(c=>{
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name;
+        sel.appendChild(opt);
+      })
+    }
+  }catch(e){console.warn(e)}
+})();
+
+// Initialize
+setDefaultDate();
+document.querySelector('[data-days="0"]').classList.add('active');
+</script>
+{% endblock %}
 {% endblock %}
