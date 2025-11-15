@@ -1,6 +1,8 @@
 from django.shortcuts import render, redirect
-from django.contrib.auth import authenticate, login
+from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.forms import AuthenticationForm
+from django.http import JsonResponse
+from django.views.decorators.http import require_http_methods
 
 
 def dashboard(request):
@@ -40,3 +42,9 @@ def password_reset_confirm_view(request):
 
 def category_form(request, pk=None):
     return render(request, "expenses/category_form.html", {"category_id": pk})
+
+
+@require_http_methods(["POST"])
+def logout_view(request):
+    logout(request)
+    return JsonResponse({"success": True})
