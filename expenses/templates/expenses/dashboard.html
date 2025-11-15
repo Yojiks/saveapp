@@ -19,4 +19,22 @@
     </table>
   </section>
 </section>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  async function drawCategories(){
+    try{
+      const res = await fetch('/api/expenses/by_category/', {credentials:'same-origin'});
+      if(!res.ok) return;
+      const data = await res.json();
+      const labels = data.map(x=> x['category__name'] || 'Без категории');
+      const totals = data.map(x=> parseFloat(x.total));
+      const ctx = document.getElementById('chart-categories').getContext('2d');
+      new Chart(ctx, {
+        type: 'pie',
+        data: { labels, datasets: [{ data: totals, backgroundColor: labels.map((_,i)=>`hsl(${i*40 % 360} 70% 50%)`)}] }
+      });
+    }catch(e){ console.warn(e) }
+  }
+  drawCategories();
+</script>
 {% endblock %}

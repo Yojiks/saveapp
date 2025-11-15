@@ -6,6 +6,12 @@ from rest_framework.response import Response
 from .models import Category, Expense
 from .serializers import CategorySerializer, ExpenseSerializer
 from .permissions import IsOwner
+from rest_framework import status
+from rest_framework.views import APIView
+from .serializers import UserSerializer
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework_simplejwt.tokens import RefreshToken
 
 
 class CategoryViewSet(viewsets.ModelViewSet):
@@ -58,3 +64,22 @@ class ExpenseViewSet(viewsets.ModelViewSet):
 			.order_by("-total")
 		)
 		return Response(qs)
+
+
+class RegisterAPIView(APIView):
+	permission_classes = [AllowAny]
+
+	def post(self, request):
+		serializer = UserSerializer(data=request.data)
+		serializer.is_valid(raise_exception=True)
+		user = serializer.save()
+		# Generate JWT tokens for the new user
+		refresh = RefreshToken.for_user(user)
+		return Response(
+			{
+				"user": UserSerializer(user).data,
+				"access": str(refresh.access_token),
+				"refresh": str(refresh),
+			},
+			status=status.HTTP_201_CREATED,
+		)
