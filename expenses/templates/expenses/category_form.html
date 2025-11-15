@@ -1,0 +1,79 @@
+{% extends 'expenses/base.html' %}
+
+{% block title %}{% if category_id %}Редактировать{% else %}Добавить{% endif %} категорию{% endblock %}
+
+{% block content %}
+<section class="form-section">
+  <h2>{% if category_id %}Редактировать{% else %}Добавить{% endif %} категорию</h2>
+  <form id="catForm" class="form">
+    {% csrf_token %}
+    <label>Название<input id="name" name="name" required></label>
+    <label>Цвет (hex)<input id="color" name="color" type="color" value="#4f46e5"></label>
+    <div class="actions">
+      <button id="saveBtn" type="submit" class="btn">Сохранить</button>
+      <a href="/categories/" class="btn" style="margin-left:8px; background:var(--muted)">Отмена</a>
+    </div>
+  </form>
+  <div id="msg" aria-live="polite"></div>
+
+  <script>
+  const catId = {{ category_id|default:"null" }};
+  
+  // Load category if editing
+  if(catId){
+    (async function(){
+      try{
+        const res = await fetch(`/api/categories/${catId}/`, {credentials:'same-origin'});
+        if(res.ok){
+          const cat = await res.json();
+          document.getElementById('name').value = cat.name;
+          document.getElementById('color').value = cat.color || '#4f46e5';
+        }
+      }catch(e){console.warn(e)}
+    })();
+  }
+  
+  function getCookie(name){
+    let v = null;
+    if(document.cookie){
+      document.cookie.split(';').forEach(c=>{
+        const t = c.trim();
+        if(t.startsWith(name+'=')) v = decodeURIComponent(t.substring(name.length+1));
+      });
+    }
+    return v;
+  }
+
+  document.getElementById('catForm').addEventListener('submit', async function(e){
+    e.preventDefault();
+    const btn = document.getElementById('saveBtn');
+    btn.disabled = true;
+    const data = {name: document.getElementById('name').value, color: document.getElementById('color').value};
+    
+    const method = catId ? 'PUT' : 'POST';
+    const url = catId ? `/api/categories/${catId}/` : '/api/categories/';
+    
+    try{
+      const resp = await fetch(url, {
+        method,
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify(data)
+      });
+      if(resp.ok){
+        document.getElementById('msg').textContent = 'Сохранено';
+        setTimeout(()=> location.href = '/categories/', 800);
+      } else {
+        const json = await resp.json();
+        document.getElementById('msg').textContent = JSON.stringify(json);
+      }
+    } catch(err){
+      document.getElementById('msg').textContent = String(err);
+    } finally{ btn.disabled = false }
+  });
+  </script>
+</section>
+{% endblock %}

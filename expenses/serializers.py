@@ -28,6 +28,12 @@ class CategorySerializer(serializers.ModelSerializer):
         fields = ("id", "name", "color", "parent", "created_at")
         read_only_fields = ("id", "created_at")
 
+    def create(self, validated_data):
+        request = self.context.get("request")
+        if request and not validated_data.get("user"):
+            validated_data["user"] = request.user
+        return super().create(validated_data)
+
 
 class ExpenseSerializer(serializers.ModelSerializer):
     class Meta:
@@ -44,7 +50,7 @@ class ExpenseSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
-        read_only_fields = ("id", "created_at", "updated_at")
+        read_only_fields = ("id", "created_at", "updated_at", "user")
 
     def validate_amount(self, value):
         if value <= 0:

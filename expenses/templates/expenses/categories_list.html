@@ -5,9 +5,54 @@
 {% block content %}
 <section class="categories">
   <h2>Категории</h2>
-  <ul class="category-list">
-    <!-- Список категорий -->
+  <a class="btn" href="/categories/add/" style="margin-bottom:16px">Добавить категорию</a>
+  <ul class="category-list" id="categoryList">
+    <!-- Список категорий загружается JS -->
   </ul>
-  <a class="btn" href="/categories/add/">Добавить категорию</a>
 </section>
+<script>
+  (async function loadList(){
+    try{
+      const res = await fetch('/api/categories/', {credentials:'same-origin'});
+      if(res.ok){
+        const cats = await res.json();
+        const list = document.getElementById('categoryList');
+        list.innerHTML = '';
+        cats.forEach(c=>{
+          const li = document.createElement('li');
+          li.style.marginBottom = '8px';
+          li.innerHTML = `<div style="display:flex; justify-content:space-between">
+            <span>${c.name}</span>
+            <div>
+              <a href="/categories/${c.id}/edit/" style="margin-right:8px; color:var(--accent)">Редактировать</a>
+              <button onclick="delCat(${c.id})" style="background:var(--danger); color:#fff; border:none; padding:4px 8px; border-radius:4px; cursor:pointer">Удалить</button>
+            </div>
+          </div>`;
+          list.appendChild(li);
+        });
+      }
+    }catch(e){console.warn(e)}
+  })();
+  
+  function getCookie(name){
+    let v = null;
+    if(document.cookie){
+      document.cookie.split(';').forEach(c=>{
+        const t = c.trim();
+        if(t.startsWith(name+'=')) v = decodeURIComponent(t.substring(name.length+1));
+      });
+    }
+    return v;
+  }
+  
+  async function delCat(id){
+    if(!confirm('Удалить категорию?')) return;
+    const res = await fetch(`/api/categories/${id}/`, {
+      method:'DELETE',
+      headers:{'X-CSRFToken': getCookie('csrftoken')},
+      credentials:'same-origin'
+    });
+    if(res.ok) location.reload();
+  }
+</script>
 {% endblock %}

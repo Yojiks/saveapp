@@ -36,3 +36,7 @@ def password_reset_view(request):
 
 def password_reset_confirm_view(request):
     return render(request, "expenses/password_reset_confirm.html")
+
+
+def category_form(request, pk=None):
+    return render(request, "expenses/category_form.html", {"category_id": pk})
