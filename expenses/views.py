@@ -1,3 +1,60 @@
 from django.shortcuts import render
+from rest_framework import viewsets, permissions, filters
+from rest_framework.decorators import action
+from rest_framework.response import Response
 
-# Create your views here.
+from .models import Category, Expense
+from .serializers import CategorySerializer, ExpenseSerializer
+from .permissions import IsOwner
+
+
+class CategoryViewSet(viewsets.ModelViewSet):
+	queryset = Category.objects.all()
+	serializer_class = CategorySerializer
+	permission_classes = [permissions.IsAuthenticated, IsOwner]
+	filter_backends = [filters.SearchFilter]
+	search_fields = ["name"]
+
+	def get_queryset(self):
+		return Category.objects.filter(user=self.request.user)
+
+
+class ExpenseViewSet(viewsets.ModelViewSet):
+	queryset = Expense.objects.all()
+	serializer_class = ExpenseSerializer
+	permission_classes = [permissions.IsAuthenticated, IsOwner]
+	filter_backends = [filters.OrderingFilter, filters.SearchFilter]
+	ordering_fields = ["date", "amount"]
+	search_fields = ["description"]
+
+	def get_queryset(self):
+		qs = Expense.objects.filter(user=self.request.user).select_related(
+			"category"
+		)
+		# Поддержка простых фильтров по датам и категориям
+		date_from = self.request.query_params.get("date_from")
+		date_to = self.request.query_params.get("date_to")
+		cat = self.request.query_params.get("category")
+		if date_from:
+			qs = qs.filter(date__gte=date_from)
+		if date_to:
+			qs = qs.filter(date__lte=date_to)
+		if cat:
+			qs = qs.filter(category_id=cat)
+		return qs
+
+	def perform_create(self, serializer):
+		serializer.save(user=self.request.user)
+
+	@action(detail=False, methods=["get"])
+	def by_category(self, request):
+		# Пример простого агрегированного отчёта
+		from django.db.models import Sum
+
+		qs = (
+			self.get_queryset()
+			.values("category__id", "category__name")
+			.annotate(total=Sum("amount"))
+			.order_by("-total")
+		)
+		return Response(qs)

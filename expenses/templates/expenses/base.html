@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SaveApp — {% block title %}{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container">
+        <h1 class="brand">SaveApp</h1>
+        <nav class="main-nav">
+          <a href="/">Дашборд</a>
+          <a href="/categories/">Категории</a>
+          <a href="/expenses/add/">Добавить расход</a>
+        </nav>
+      </div>
+    </header>
+    <main class="container">
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="site-footer container">
+      &copy; SaveApp
+    </footer>
+  </body>
+</html>

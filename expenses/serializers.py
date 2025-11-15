@@ -1,0 +1,40 @@
+from rest_framework import serializers
+
+from .models import Category, Expense
+
+
+class CategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Category
+        fields = ("id", "name", "color", "parent", "created_at")
+        read_only_fields = ("id", "created_at")
+
+
+class ExpenseSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Expense
+        fields = (
+            "id",
+            "user",
+            "category",
+            "amount",
+            "currency",
+            "date",
+            "description",
+            "receipt",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = ("id", "created_at", "updated_at")
+
+    def validate_amount(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Amount must be positive")
+        return value
+
+    def create(self, validated_data):
+        # Ensure the request user is set if available in context
+        request = self.context.get("request")
+        if request and not validated_data.get("user"):
+            validated_data["user"] = request.user
+        return super().create(validated_data)
